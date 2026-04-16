@@ -20,7 +20,9 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.apache.commons.lang3.StringUtils;
 import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.bluetooth.BluetoothAdapter;
+import org.openhab.core.audio.AudioHTTPServer;
 import org.openhab.core.events.EventPublisher;
+import org.openhab.core.net.NetworkAddressService;
 import org.openhab.core.thing.*;
 import org.openhab.core.thing.binding.BaseThingHandlerFactory;
 import org.openhab.core.thing.binding.ThingHandler;
@@ -67,6 +69,8 @@ public class ESPHomeHandlerFactory extends BaseThingHandlerFactory {
 
     private final ThingRegistry thingRegistry;
     private final EventPublisher eventPublisher;
+    private final AudioHTTPServer audioHTTPServer;
+    private final NetworkAddressService networkAddressService;
     private MonitoredCompositeExecutorService scheduler;
     private KeySequentialExecutor packetExecutor;
     private ConnectionSelector connectionSelector;
@@ -79,13 +83,16 @@ public class ESPHomeHandlerFactory extends BaseThingHandlerFactory {
     public ESPHomeHandlerFactory(@Reference ESPChannelTypeProvider dynamicChannelTypeProvider,
             @Reference ESPStateDescriptionProvider stateDescriptionProvider,
             @Reference ESPHomeEventSubscriber eventSubscriber, @Reference ThingRegistry thingRegistry,
-            @Reference EventPublisher eventPublisher) {
+            @Reference EventPublisher eventPublisher, @Reference AudioHTTPServer audioHTTPServer,
+                                 @Reference NetworkAddressService networkAddressService) {
 
         this.dynamicChannelTypeProvider = dynamicChannelTypeProvider;
         this.stateDescriptionProvider = stateDescriptionProvider;
         this.eventSubscriber = eventSubscriber;
         this.thingRegistry = thingRegistry;
         this.eventPublisher = eventPublisher;
+        this.audioHTTPServer = audioHTTPServer;
+        this.networkAddressService = networkAddressService;
     }
 
     @Override
@@ -95,7 +102,8 @@ public class ESPHomeHandlerFactory extends BaseThingHandlerFactory {
         if (BindingConstants.THING_TYPE_DEVICE.equals(thingTypeUID)) {
             ESPHomeHandler handler = new ESPHomeHandler(thing, connectionSelector, dynamicChannelTypeProvider,
                     stateDescriptionProvider, eventSubscriber, scheduler, packetExecutor, eventPublisher,
-                    bindingPropertyDefaultEncryptionKey, getBundleContext(), versionService, firmwareUpgradeService);
+                    bindingPropertyDefaultEncryptionKey, getBundleContext(), versionService, firmwareUpgradeService,
+                    audioHTTPServer, networkAddressService);
             esphomeHandlers.put(thing.getUID(), handler);
             return handler;
         } else if (BindingConstants.THING_TYPE_BLE_PROXY.equals(thingTypeUID)) {
