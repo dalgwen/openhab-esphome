@@ -13,9 +13,11 @@ import static org.mockito.Mockito.when;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Dictionary;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.*;
 
+import no.seime.openhab.binding.esphome.internal.ESPHomeVersionService;
+import no.seime.openhab.binding.esphome.internal.FirmwareUpgradeService;
+import no.seime.openhab.binding.esphome.internal.MonitoredCompositeExecutorService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -78,17 +80,29 @@ class ESPHomeHandlerAudioServicesTest {
     @Mock
     private ServiceRegistration<AudioSource> audioSourceRegistration;
     @Mock
+    ESPHomeVersionService versionService;
+    @Mock
+    FirmwareUpgradeService firmwareUpgradeService;
+
+    @Mock
     private EncryptedFrameHelper frameHelper;
     @Mock
     private ThingHandlerCallback callback;
 
     private ESPHomeHandler handler;
-    private MonitoredScheduledThreadPoolExecutor executor;
+    private MonitoredCompositeExecutorService executor;
     private ExecutorService packetProcessorExecutor;
 
     @BeforeEach
     void setUp() throws Exception {
-        executor = new MonitoredScheduledThreadPoolExecutor(1, Executors.defaultThreadFactory(), 1000);
+
+        // Thread pool setup
+        ScheduledExecutorService scheduledExecutorService = Executors.newScheduledThreadPool(1);
+
+        ThreadPoolExecutor threadPoolExecutor = new ThreadPoolExecutor(1,2, 60L, TimeUnit.SECONDS,
+                new SynchronousQueue<>());
+
+        executor = new MonitoredCompositeExecutorService(scheduledExecutorService, threadPoolExecutor, 1000);
         packetProcessorExecutor = Executors.newSingleThreadExecutor();
 
         Mockito.lenient().when(networkAddressService.getPrimaryIpv4HostAddress()).thenReturn("127.0.0.1");
@@ -96,7 +110,7 @@ class ESPHomeHandlerAudioServicesTest {
         handler = new ESPHomeHandler(new ThingImpl(BindingConstants.THING_TYPE_DEVICE, "device"),
                 new ConnectionSelector(), channelTypeProvider, stateDescriptionProvider, eventSubscriber, executor,
                 new KeySequentialExecutor(packetProcessorExecutor), eventPublisher, null, bundleContext,
-                audioHTTPServer, networkAddressService);
+                versionService, firmwareUpgradeService, audioHTTPServer, networkAddressService);
         handler.setCallback(callback);
         setField("connectionState", enumValue(getFieldType("connectionState"), "CONNECTED"));
         setField("frameHelper", frameHelper);

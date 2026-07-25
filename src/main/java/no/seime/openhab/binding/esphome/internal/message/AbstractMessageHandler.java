@@ -357,7 +357,17 @@ public abstract class AbstractMessageHandler<S extends GeneratedMessage, T exten
     }
 
     protected ChannelUID createChannelUID(String entityName, String entityType, String channelName) {
-        String id = sanitizeObjectId(entityName, entityType);
+        return createChannelUID(entityName, 0, entityType, channelName);
+    }
+
+    protected ChannelUID createChannelUID(String entityName, int key, String entityType, String channelName) {
+        String uuid;
+        if (! entityName.isEmpty()) {
+            uuid = entityName.toLowerCase().replaceAll("[^a-z0-9_-]", "_");
+        } else {
+            uuid = String.valueOf(Math.abs(key));
+        }
+        String id = sanitizeObjectId(uuid, entityType);
         return new ChannelUID(handler.getThing().getUID(), String.format("%s#%s", id, channelName));
     }
 
