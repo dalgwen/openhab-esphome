@@ -36,6 +36,7 @@ public class ESPHomeConfiguration {
 
     public int connectTimeout = 60;
 
+    @Nullable
     public String encryptionKey;
 
     public String deviceId;

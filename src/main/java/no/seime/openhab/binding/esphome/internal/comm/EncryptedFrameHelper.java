@@ -40,19 +40,11 @@ import com.southernstorm.noise.protocol.HandshakeState;
 import io.esphome.api.ApiOptions;
 import no.seime.openhab.binding.esphome.internal.CommunicationListener;
 
-public class EncryptedFrameHelper {
-    public static final int PROTOCOL_PLAINTEXT = 0x00;
-    public static final int PROTOCOL_ENCRYPTED = 0x01;
+public class EncryptedFrameHelper extends AbstractFrameHelper {
     private final static String NOISE_PROTOCOL = "Noise_NNpsk0_25519_ChaChaPoly_SHA256";
-    protected final Logger logger = LoggerFactory.getLogger(EncryptedFrameHelper.class);
     private final String encryptionKeyBase64;
     private final String expectedDeviceId;
     private final KeySequentialExecutor scheduler;
-    private final MessageTypeToClassConverter messageTypeToClassConverter = new MessageTypeToClassConverter();
-    protected CommunicationListener listener;
-    protected ByteBuffer internalBuffer = ByteBuffer.allocate(READ_BUFFER_SIZE * 2);
-    protected ESPHomeConnection connection;
-    protected String logPrefix;
     private HandshakeState client;
     private CipherStatePair cipherStatePair;
     private NoiseProtocolState state;
@@ -61,17 +53,12 @@ public class EncryptedFrameHelper {
     public EncryptedFrameHelper(ConnectionSelector connectionSelector, CommunicationListener listener,
             String encryptionKeyBase64, @Nullable String expectedDeviceId, String logPrefix,
             KeySequentialExecutor packetProcessor) {
-        this.logPrefix = logPrefix;
-        this.listener = listener;
+        super(logPrefix, listener);
         this.encryptionKeyBase64 = encryptionKeyBase64;
         this.expectedDeviceId = expectedDeviceId;
         this.scheduler = packetProcessor;
 
         connection = new ESPHomeConnection(connectionSelector, this, logPrefix);
-    }
-
-    public void connect(String hostname, int port) throws ProtocolException {
-        connection.connect(hostname, port);
     }
 
     public void onConnected() throws ProtocolAPIError {
@@ -266,138 +253,6 @@ public class EncryptedFrameHelper {
         return result;
     }
 
-    public void setPacketListener(CommunicationListener listener) {
-        this.listener = listener;
-    }
-
-    public void close() {
-        connection.close();
-    }
-
-    protected void processBuffer() throws ProtocolException {
-        internalBuffer.flip(); // Prepare for reading
-
-        // First check if we have at least a complete header (3 bytes)
-        if (internalBuffer.remaining() >= 3) {
-            byte[] header = new byte[3];
-            internalBuffer.get(header);
-
-            // Process the complete header
-            headerReceived(header);
-        } else if (internalBuffer.remaining() > 0) {
-            // We have some data, but not a complete header yet
-            // Process partial header if possible, otherwise keep data in buffer
-            processPartialHeader();
-        } else {
-            // No data at all, just prepare the buffer for writing
-            internalBuffer.clear();
-        }
-    }
-
-    /**
-     * Handles cases where a partial header might be present in the buffer.
-     */
-    protected void processPartialHeader() {
-        // The buffer should be in reading mode (flipped) before calling this
-        if (internalBuffer.remaining() >= 3) {
-            // We have enough data for at least a header
-            byte[] header = new byte[3];
-
-            // Save the current position to restore it if we don't have a complete packet
-            int initialPosition = internalBuffer.position();
-
-            // Read but don't consume from the buffer
-            internalBuffer.mark();
-            internalBuffer.get(header, 0, 3);
-
-            // Check protocol type
-            if (header[0] != PROTOCOL_ENCRYPTED && header[0] != PROTOCOL_PLAINTEXT) {
-                // Invalid protocol - reset and wait for more data
-                internalBuffer.reset();
-                return;
-            }
-
-            // Get the packet length
-            int packetLength = bytesToShort(Arrays.copyOfRange(header, 1, 3));
-
-            // Check if we have the full packet
-            if (internalBuffer.remaining() + 3 >= packetLength + 3) {
-                // Reset to the initial position so headerReceived can process it properly
-                internalBuffer.position(initialPosition);
-
-                // Now process the complete header and packet
-                try {
-                    headerReceived(header);
-                } catch (ProtocolException e) {
-                    logger.error("[{}] Error processing header: {}", logPrefix, e.getMessage());
-                }
-            } else {
-                // Not enough data, reset and wait for more
-                internalBuffer.reset();
-            }
-        }
-    }
-
-    protected byte[] readBytes(int numBytes) {
-        if (internalBuffer.remaining() < numBytes) {
-            return new byte[0];
-        }
-        byte[] data = new byte[numBytes];
-        internalBuffer.get(data);
-        return data;
-    }
-
-    protected void decodeProtoMessage(int messageType, byte[] bytes) {
-        logger.trace("[{}] Received packet of type {} with data {}", logPrefix, messageType, bytes);
-
-        try {
-            Method parseMethod = messageTypeToClassConverter.getMethod(messageType);
-            if (parseMethod != null) {
-                GeneratedMessage invoke = (GeneratedMessage) parseMethod.invoke(this, bytes);
-                if (invoke != null) {
-                    listener.onPacket(invoke);
-                } else {
-                    logger.warn("[{}] Received null packet of type {}", logPrefix, parseMethod);
-                }
-            }
-        } catch (Exception e) {
-            logger.warn("[{}] Error parsing packet", logPrefix, e);
-            listener.onParseError(CommunicationError.PACKET_ERROR);
-        }
-    }
-
-    public void processReceivedData(ByteBuffer newDataBuffer) throws ProtocolException, IOException {
-        // Copy new data into buffer
-        newDataBuffer.flip();
-        internalBuffer.put(newDataBuffer);
-        processBuffer();
-    }
-
-    public void endOfStream(String message) {
-        listener.onEndOfStream(message);
-    }
-
-    public void onParseError(CommunicationError error) {
-        listener.onParseError(error);
-    }
-
-    public void send(GeneratedMessage message) throws ProtocolAPIError {
-        if (logger.isDebugEnabled()) {
-            // ToString method costs a bit
-            logger.debug("[{}] Sending message type {} with content '{}'", logPrefix,
-                    message.getClass().getSimpleName(), StringUtils.trimToEmpty(message.toString()));
-        }
-        try {
-            if (connection != null) {
-                connection.send(encodeFrame(message));
-            } else {
-                logger.debug("Connection is null, cannot send message");
-            }
-        } catch (ProtocolAPIError e) {
-            logger.warn("Error sending message", e);
-        }
-    }
-
     private enum NoiseProtocolState {
         HELLO,
         HANDSHAKE,
@@ -409,12 +264,5 @@ public class EncryptedFrameHelper {
         value <<= 8;
         value |= data[1] & 0xff;
         return value;
-    }
-
-    private static byte[] concatArrays(byte[] length, byte[] additionalLength) {
-        byte[] result = new byte[length.length + additionalLength.length];
-        System.arraycopy(length, 0, result, 0, length.length);
-        System.arraycopy(additionalLength, 0, result, length.length, additionalLength.length);
-        return result;
     }
 }

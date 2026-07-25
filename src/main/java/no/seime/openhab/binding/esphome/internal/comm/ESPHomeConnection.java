@@ -23,12 +23,12 @@ import org.slf4j.LoggerFactory;
 public class ESPHomeConnection {
 
     private final Logger logger = LoggerFactory.getLogger(ESPHomeConnection.class);
-    private final EncryptedFrameHelper frameHelper;
+    private final AbstractFrameHelper frameHelper;
     private final ConnectionSelector connectionSelector;
     private final String logPrefix;
     private SocketChannel socketChannel;
 
-    public ESPHomeConnection(ConnectionSelector connectionSelector, EncryptedFrameHelper frameHelper,
+    public ESPHomeConnection(ConnectionSelector connectionSelector, AbstractFrameHelper frameHelper,
             String logPrefix) {
         this.frameHelper = frameHelper;
         this.connectionSelector = connectionSelector;

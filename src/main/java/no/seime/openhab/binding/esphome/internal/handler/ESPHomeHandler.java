@@ -90,7 +90,7 @@ public class ESPHomeHandler extends BaseThingHandler implements CommunicationLis
     private final ESPHomeVersionService versionService;
     private final FirmwareUpgradeService firmwareUpgradeService;
     private @Nullable ESPHomeConfiguration config;
-    private @Nullable EncryptedFrameHelper frameHelper;
+    private @Nullable AbstractFrameHelper frameHelper;
     @Nullable
     private ScheduledFuture<?> pingWatchdogFuture;
     @Nullable
@@ -289,16 +289,22 @@ public class ESPHomeHandler extends BaseThingHandler implements CommunicationLis
                         encryptionKey = bindingPropertyDefaultEncryptionKey;
                         logger.info("[{}] Using binding default encryption key", logPrefix);
                     } else {
-                        logger.warn("[{}] No encryption key configured on neither binding nor thing. Cannot continue",
+                        logger.warn(
+                                "[{}] Using unencrypted connection. This is deprecated and will be removed in the future. Please use encryption.",
                                 logPrefix);
-                        updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR,
-                                "No encryption key configured. Please set 'encryptionKey' in thing configuration or a default one in binding configuration");
-                        return;
                     }
                 }
 
-                frameHelper = new EncryptedFrameHelper(connectionSelector, this, encryptionKey, config.deviceId,
-                        logPrefix, packetProcessor);
+                boolean useEncryption = config.encryptionKey != null && !config.encryptionKey.trim().isEmpty();
+                if (!useEncryption) {
+                    logger.warn(
+                            "[{}] Using unencrypted connection. This is deprecated and will be removed in the future. Please use encryption.",
+                            logPrefix);
+                }
+
+                frameHelper = useEncryption
+                        ? new EncryptedFrameHelper(connectionSelector, this, config.encryptionKey, config.deviceId, logPrefix, packetProcessor)
+                        : new PlainTextFrameHelper(connectionSelector, this, logPrefix);
 
                 frameHelper.connect(connectionTarget.connectHost, port);
 

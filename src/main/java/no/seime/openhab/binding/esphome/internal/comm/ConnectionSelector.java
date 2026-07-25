@@ -55,7 +55,7 @@ public class ConnectionSelector {
     }
 
     private void processKey(SelectionKey key) {
-        EncryptedFrameHelper frameHelper = (EncryptedFrameHelper) key.attachment();
+        AbstractFrameHelper frameHelper = (AbstractFrameHelper) key.attachment();
         logger.trace("Processing key readable={}, connectable={}", key.isReadable(), key.isConnectable());
         try {
             SocketChannel channel = (SocketChannel) key.channel();
@@ -92,7 +92,7 @@ public class ConnectionSelector {
         }
     }
 
-    private void processReceivedData(EncryptedFrameHelper frameHelper, ByteBuffer buffer, SocketChannel channel)
+    private void processReceivedData(AbstractFrameHelper frameHelper, ByteBuffer buffer, SocketChannel channel)
             throws IOException {
         try {
             logger.trace("Received data");
@@ -116,7 +116,7 @@ public class ConnectionSelector {
         }
     }
 
-    public void register(SocketChannel socketChannel, EncryptedFrameHelper frameHelper) {
+    public void register(SocketChannel socketChannel, AbstractFrameHelper frameHelper) {
         try {
             SelectionKey key = socketChannel.register(selector,
                     SelectionKey.OP_CONNECT | SelectionKey.OP_READ | SelectionKey.OP_WRITE);
