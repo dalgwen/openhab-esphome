@@ -44,13 +44,14 @@ public class LogParser {
         return messages;
     }
 
+    @SuppressWarnings("null")
     private GeneratedMessage parseMessage(String messageType, String messageData)
             throws InvocationTargetException, IllegalAccessException {
         Integer type = Integer.parseInt(messageType);
         Method parseMethod = messageTypeToClassConverter.getMethod(type);
 
         if (parseMethod != null) {
-            GeneratedMessage invoke = (GeneratedMessage) parseMethod.invoke(null, fromString(messageData));
+            GeneratedMessage invoke = (GeneratedMessage) parseMethod.invoke(new Object(), fromString(messageData));
             return invoke;
         }
         return null;
