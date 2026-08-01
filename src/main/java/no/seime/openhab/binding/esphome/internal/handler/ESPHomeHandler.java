@@ -338,7 +338,8 @@ public class ESPHomeHandler extends BaseThingHandler implements CommunicationLis
         for (ListEntitiesMediaPlayerResponse mediaPlayer : mediaPlayers.values()) {
             Set<AudioFormat> supportedFormats = mapSupportedAudioFormats(mediaPlayer.getSupportedFormatsList());
             if (supportedFormats.isEmpty()) {
-                continue;
+                supportedFormats.add(AudioFormat.WAV);
+                supportedFormats.add(AudioFormat.MP3);
             }
             staleKeys.remove(mediaPlayer.getKey());
             ESPHomeAudioSink sink = audioSinks.get(mediaPlayer.getKey());
